@@ -7,22 +7,15 @@ import {
 } from '@jest/globals'
 import type { APIGatewayProxyEvent } from 'aws-lambda'
 import { handler } from '../apiHandler'
-import {
-  initializeDatabaseSchema,
-  safeQuery
-} from '../lib/dbPool'
+import { safeQuery } from '../lib/dbPool'
 
 jest.mock('../lib/dbPool', () => ({
   __esModule: true,
-  safeQuery: jest.fn(),
-  initializeDatabaseSchema: jest.fn()
+  safeQuery: jest.fn()
 }))
 
 const mockedSafeQuery =
   jest.mocked(safeQuery)
-
-const mockedInitializeDatabaseSchema =
-  jest.mocked(initializeDatabaseSchema)
 
 process.env.FRONTEND_ORIGIN =
   'https://llm-dashboard-dun.vercel.app'
@@ -51,10 +44,6 @@ function queryResult<T>(rows: T[]) {
 describe('🧪 ApiHandler validation suite', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-
-    mockedInitializeDatabaseSchema.mockResolvedValue(
-      undefined
-    )
   })
 
   it('returns database rows without requiring an API key', async () => {
@@ -78,10 +67,6 @@ describe('🧪 ApiHandler validation suite', () => {
     expect(result.statusCode).toBe(200)
     expect(JSON.parse(result.body)).toEqual(mockRows)
 
-    expect(
-      mockedInitializeDatabaseSchema
-    ).toHaveBeenCalledTimes(1)
-
     expect(mockedSafeQuery).toHaveBeenCalledWith(
       expect.stringContaining('WHERE category = $1'),
       [ 'Safety' ]
@@ -98,10 +83,6 @@ describe('🧪 ApiHandler validation suite', () => {
     )
 
     expect(result.statusCode).toBe(200)
-
-    expect(
-      mockedInitializeDatabaseSchema
-    ).toHaveBeenCalledTimes(1)
 
     expect(mockedSafeQuery).toHaveBeenCalled()
   })

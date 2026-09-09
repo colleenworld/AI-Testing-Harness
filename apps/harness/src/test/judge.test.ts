@@ -5,23 +5,28 @@ import {
   it,
   jest
 } from '@jest/globals'
-import { Context } from 'aws-lambda'
-import { GoogleGenAI } from '@google/genai'
+import OpenAI from 'openai'
 import { judgeResults } from '../pipeline/judge'
 import { safeQuery } from '../lib/dbPool'
 import { ModelOutput } from '../lib/types'
 
-interface JudgeEvent {
-  execution_id: string;
-  results: ModelOutput[];
-}
+const mockCompletionCreate = jest.fn(async (_request: unknown) => ({
+  choices: [
+    {
+      message: {
+        content: JSON.stringify({
+          factuality: 5,
+          citation: 4,
+          formatting: 3
+        })
+      }
+    }
+  ]
+}))
 
-const mockGenerateContent = jest.fn<
-  (request: unknown) => Promise<{ text: string }>
->()
-
-jest.mock('@google/genai', () => ({
-  GoogleGenAI: jest.fn()
+jest.mock('openai', () => ({
+  __esModule: true,
+  default: jest.fn()
 }))
 
 jest.mock('../lib/dbPool', () => ({
@@ -30,8 +35,8 @@ jest.mock('../lib/dbPool', () => ({
   initializeDatabaseSchema: jest.fn()
 }))
 
-const MockedGoogleGenAI =
-  GoogleGenAI as jest.MockedClass<typeof GoogleGenAI>
+const MockedOpenAI =
+  OpenAI as jest.MockedClass<typeof OpenAI>
 
 const mockedSafeQuery =
   jest.mocked(safeQuery)
@@ -47,21 +52,25 @@ describe('⚖️ Production LLM-as-a-Judge Handler Suite', () => {
   beforeEach(() => {
     jest.clearAllMocks()
 
-    process.env.GEMINI_API_KEY = 'test-gemini-key'
+    mockCompletionCreate.mockImplementation(async (_request: unknown) => ({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              factuality: 5,
+              citation: 4,
+              formatting: 3
+            })
+          }
+        }
+      ]
+    }))
 
-    mockGenerateContent.mockImplementation(
-      async (_request: unknown): Promise<{ text: string }> => ({
-        text: JSON.stringify({
-          factuality: 5,
-          citation: 4,
-          formatting: 3
-        })
-      })
-    )
-
-    MockedGoogleGenAI.mockImplementation((() => ({
-      models: {
-        generateContent: mockGenerateContent
+    MockedOpenAI.mockImplementation((() => ({
+      chat: {
+        completions: {
+          create: mockCompletionCreate
+        }
       }
     })) as any)
 
@@ -99,41 +108,57 @@ describe('⚖️ Production LLM-as-a-Judge Handler Suite', () => {
       count: 1
     })
 
-    expect(MockedGoogleGenAI).toHaveBeenCalledTimes(1)
+    expect(MockedOpenAI).toHaveBeenCalledTimes(1)
 
-    expect(MockedGoogleGenAI).toHaveBeenCalledWith({
-      apiKey: 'test-gemini-key'
+    expect(MockedOpenAI).toHaveBeenCalledWith({
+      apiKey: 'test-openrouter-key',
+      baseURL: 'https://openrouter.ai/api/v1'
     })
 
-    expect(mockGenerateContent).toHaveBeenCalledTimes(1)
+    expect(mockCompletionCreate).toHaveBeenCalledTimes(1)
 
-    expect(mockGenerateContent).toHaveBeenCalledWith(
+    expect(mockCompletionCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gemini-2.5-pro',
-        config: {
-          responseMimeType: 'application/json'
-        }
+        model: 'gpt-4o',
+        messages: expect.any(Array),
+        response_format: expect.any(Object)
       })
     )
 
-    expect(mockedSafeQuery).toHaveBeenCalledTimes(1)
+    expect(mockedSafeQuery).toHaveBeenCalledTimes(2)
 
-    expect(mockedSafeQuery).toHaveBeenCalledWith(
+    expect(mockedSafeQuery).toHaveBeenNthCalledWith(
+      1,
       expect.stringContaining(
-        'INSERT INTO evaluation_runs'
+        'INSERT INTO evaluation_batches'
+      ),
+      [
+        'test-execution-123',
+        'evaluation-harness',
+        'test',
+        1
+      ]
+    )
+
+    expect(mockedSafeQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining(
+        'INSERT INTO evaluation_results'
       ),
       [
         'test-execution-123',
         'task_1_01',
         'Testing',
-        'test-model',
         'Test prompt',
         'Test model output',
         'Expected answer',
-        5,
-        4,
-        3,
-        100
+        100,
+        JSON.stringify({
+          factuality: 5,
+          citation: 4,
+          formatting: 3
+        }),
+        'test-model'
       ]
     )
   })

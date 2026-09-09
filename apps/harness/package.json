@@ -5,25 +5,26 @@
   "description": "",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc",
-    "dev": "tsx watch src/apiHandler.ts",
+    "build": "tsc && cp src/lib/rds-global-bundle.pem dist/lib/rds-global-bundle.pem",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "worker": "node dist/worker.js pipeline",
+    "hydrate": "node dist/worker.js hydrate",
     "test": "jest",
     "test:coverage": "jest --coverage",
     "lint": "eslint --fix --ext ./src/**/*.ts ."
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.600.0",
-    "@aws-sdk/client-secrets-manager": "^3.1114.0",
     "@google/genai": "^2.16.0",
     "@repo/types": "workspace:*",
     "axios": "^1.20.0",
     "openai": "^7.4.0",
-    "p-limit": "^7.3.1",
     "pg": "^8.23.0",
     "winston": "^3.19.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@jest/globals": "^30.0.0",
     "@repo/tsconfig": "workspace:^",
     "@types/aws-lambda": "^8.10.143",
     "@types/pg": "^8.21.0"

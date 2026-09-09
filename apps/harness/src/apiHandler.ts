@@ -100,8 +100,8 @@ function resolveCorsOrigin(
     .filter(Boolean)
 
   const requestOrigin =
-    event.headers.origin ??
-      event.headers.Origin
+    event.headers?.origin ??
+      event.headers?.Origin
 
   if ( requestOrigin && allowedOrigins.includes('*'))
     return '*'

@@ -1,6 +1,6 @@
-import pLimit from 'p-limit'
 import { z } from 'zod'
 import type { ModelOutput } from '../lib/types'
+import { settleWithConcurrency } from '../lib/concurrency'
 import { logger } from '../lib/logger'
 import { safeQuery } from '../lib/dbPool'
 import type { ApiKeysSecret } from '../lib/secret'
@@ -33,8 +33,6 @@ export async function judgeResults(
     baseURL: 'https://openrouter.ai/api/v1'
   })
 
-  const limit = pLimit(JUDGE_CONCURRENCY)
-
   logger.info('Starting batch evaluation', {
     execution_id: executionId,
     result_count: results.length,
@@ -47,8 +45,8 @@ export async function judgeResults(
       results.length
     )
 
-    const judgePromises = results.map(run =>
-      limit(async () => {
+    const judgeTasks = results.map(run =>
+      async () => {
         const scores = await judgeResponse(ai, run)
 
         await saveEvaluation(
@@ -56,11 +54,12 @@ export async function judgeResults(
           run,
           scores
         )
-      })
+      }
     )
 
-    const settledResults = await Promise.allSettled(
-      judgePromises
+    const settledResults = await settleWithConcurrency(
+      judgeTasks,
+      JUDGE_CONCURRENCY
     )
 
     const rejectedResults = settledResults.filter(

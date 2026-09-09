@@ -1,10 +1,11 @@
 import OpenAI from 'openai'
-import pLimit from 'p-limit'
 import { ModelOutput, EvalTask } from '../lib/types'
+import { settleWithConcurrency } from '../lib/concurrency'
 import { logger } from '../lib/logger'
 import { safeQuery } from '../lib/dbPool'
 import { ApiKeysSecret } from '../lib/secret'
 const CONCURRENCY_LIMIT = 5
+const DEFAULT_REQUESTS_PER_MINUTE = 20
 const ModelSlugs = [ 'cohere/north-mini-code:free', 'inclusionai/ling-3.0-flash-fin:free', 'nvidia/nemotron-3.5-content-safety:free', 'openrouter/free' ]
 export interface RunnerResult {
   execution_id: string
@@ -60,8 +61,20 @@ export async function runEvaluations(
     baseURL: 'https://openrouter.ai/api/v1'
   })
 
-  const limit = pLimit(CONCURRENCY_LIMIT)
   const startTime = Date.now()
+  const requestsPerMinute = Number.parseInt(
+    process.env.RUNNER_REQUESTS_PER_MINUTE ??
+      String(DEFAULT_REQUESTS_PER_MINUTE),
+    10
+  )
+
+  if (!Number.isFinite(requestsPerMinute) || requestsPerMinute < 1) {
+    throw new Error('RUNNER_REQUESTS_PER_MINUTE must be a positive integer')
+  }
+
+  const requestIntervalMs = process.env.NODE_ENV === 'test'
+    ? 0
+    : Math.ceil(60_000 / requestsPerMinute)
 
   const inferenceQueue: Array<() => Promise<ModelOutput>> = []
 
@@ -84,10 +97,20 @@ export async function runEvaluations(
     concurrency: CONCURRENCY_LIMIT
   })
 
-  const settledResults = await Promise.allSettled(
-    inferenceQueue.map(inferenceTask =>
-      limit(() => inferenceTask())
-    )
+  const settledResults = await settleWithConcurrency(
+    inferenceQueue.map((inferenceTask, index) =>
+      async () => {
+        const scheduledStart = startTime + (index * requestIntervalMs)
+        const delayMs = scheduledStart - Date.now()
+
+        if (delayMs > 0) {
+          await delay(delayMs)
+        }
+
+        return inferenceTask()
+      }
+    ),
+    CONCURRENCY_LIMIT
   )
 
   const evaluationResults: ModelOutput[] = []
@@ -120,6 +143,10 @@ export async function runEvaluations(
     attempted: inferenceQueue.length,
     completed: evaluationResults.length
   }
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, milliseconds))
 }
 
 async function runOpenRouterModel(

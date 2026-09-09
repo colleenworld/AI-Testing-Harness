@@ -28,7 +28,7 @@ export default function EvaluationDashboard() {
   const [endDate, setEndDate] = useState<string>('')
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
-  const apiEndpoint = process.env.API_URL || 'https://vuxabdj16a.execute-api.us-west-2.amazonaws.com/Stage/v1/evaluations'
+  const apiEndpoint = process.env.NEXT_PUBLIC_API_URL || '/api/v1/evaluations'
 
   useEffect(() => {
     const controller = new AbortController()

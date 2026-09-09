@@ -10,6 +10,16 @@ export interface DatabaseSecret {
   password: string;
 }
 
+function requireEnvironmentValue(name: string): string {
+  const value = process.env[name]
+
+  if (!value) {
+    throw new Error(`${name} is not configured`)
+  }
+
+  return value
+}
+
 async function getSecret<T>(
   secretArn: string
 ): Promise<T> {
@@ -52,4 +62,28 @@ export async function whisper<T>(arn: string): Promise<T> {
   }
 
   return getSecret<T>(secretArn)
+}
+
+export async function loadApiKeys(): Promise<ApiKeysSecret> {
+  if (process.env.API_KEYS_SECRET_ARN) {
+    return whisper<ApiKeysSecret>('API_KEYS_SECRET_ARN')
+  }
+
+  return {
+    TAVILY_API_KEY: requireEnvironmentValue('TAVILY_API_KEY'),
+    OPENROUTER_API_KEY: requireEnvironmentValue('OPENROUTER_API_KEY'),
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? '',
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? ''
+  }
+}
+
+export async function loadDatabaseCredentials(): Promise<DatabaseSecret> {
+  if (process.env.DB_SECRET_ARN) {
+    return whisper<DatabaseSecret>('DB_SECRET_ARN')
+  }
+
+  return {
+    username: process.env.DB_USER ?? requireEnvironmentValue('DB_USERNAME'),
+    password: requireEnvironmentValue('DB_PASSWORD')
+  }
 }

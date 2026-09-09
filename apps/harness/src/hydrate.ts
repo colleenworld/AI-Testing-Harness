@@ -2,7 +2,7 @@ import type { Handler } from 'aws-lambda'
 import axios from 'axios'
 import { safeQuery } from './lib/dbPool'
 import { logger } from './lib/logger'
-import { ApiKeysSecret, whisper } from './lib/secret'
+import { ApiKeysSecret, loadApiKeys } from './lib/secret'
 
 interface HydratedTask {
   task_id: string;
@@ -18,14 +18,14 @@ export interface HydratedTaskRow {
   search_query_template: string; // E.g., "Perplexity corporate earnings results August 2026"
 }
 
-interface HydrateEvent {
+export interface HydrateEvent {
   execution_id?: string;
 }
 
-export const handler: Handler<HydrateEvent, any> = async event => {
+export async function hydrateTasks(event: HydrateEvent = {}) {
   const executionId =
     event.execution_id ?? `run_${Date.now()}`
-  const apiKeys = await whisper<ApiKeysSecret>('API_KEYS_SECRET_ARN')
+  const apiKeys = await loadApiKeys()
 
   try {
     const result = await safeQuery(
@@ -112,6 +112,9 @@ export const handler: Handler<HydrateEvent, any> = async event => {
     throw error
   }
 }
+
+export const handler: Handler<HydrateEvent, any> = async event =>
+  hydrateTasks(event)
 
 async function fetchLiveWebContext(
   query: string,

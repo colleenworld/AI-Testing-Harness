@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  /* config options here */
+    output: 'standalone',
     allowedDevOrigins: ['192.168.1.78'],
     transpilePackages: ['@repo/types', '@repo/utils'],
 
@@ -14,5 +14,4 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-
 

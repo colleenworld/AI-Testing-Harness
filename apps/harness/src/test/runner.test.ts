@@ -6,7 +6,6 @@ import {
   test
 } from '@jest/globals'
 import OpenAI from 'openai'
-import { GoogleGenAI } from '@google/genai'
 import { runEvaluations, RunnerResult } from '../pipeline/runner'
 import { safeQuery } from '../lib/dbPool'
 import { ModelOutput } from '../lib/types'
@@ -16,12 +15,6 @@ const fakeKeys = {
   GEMINI_API_KEY: 'test-gemini-key',
   OPENAI_API_KEY: 'test-openai-key',
 }
-const mockGenerateContent = jest.fn(
-  async () => ({
-    text: 'Mock direct Gemini response'
-  })
-)
-
 const mockOpenRouterCreate = jest.fn(
   async () => ({
     choices: [
@@ -40,10 +33,6 @@ jest.mock('../lib/dbPool', () => ({
   initializeDatabaseSchema: jest.fn()
 }))
 
-jest.mock('@google/genai', () => ({
-  GoogleGenAI: jest.fn()
-}))
-
 jest.mock('openai', () => ({
   __esModule: true,
   default: jest.fn()
@@ -52,19 +41,12 @@ jest.mock('openai', () => ({
 const mockedSafeQuery =
   safeQuery as jest.MockedFunction<typeof safeQuery>
 
-const MockedGoogleGenAI =
-  GoogleGenAI as jest.MockedClass<typeof GoogleGenAI>
-
 const MockedOpenAI =
   OpenAI as jest.MockedClass<typeof OpenAI>
 
 describe('🤖 Production Parallel Model Runner Suite', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-
-    mockGenerateContent.mockImplementation(async () => ({
-      text: 'Mock direct Gemini response'
-    }))
 
     mockOpenRouterCreate.mockImplementation(async () => ({
       choices: [
@@ -75,12 +57,6 @@ describe('🤖 Production Parallel Model Runner Suite', () => {
         }
       ]
     }))
-
-    MockedGoogleGenAI.mockImplementation((() => ({
-      models: {
-        generateContent: mockGenerateContent
-      }
-    })) as any)
 
     MockedOpenAI.mockImplementation((() => ({
       chat: {
@@ -115,18 +91,14 @@ describe('🤖 Production Parallel Model Runner Suite', () => {
     ) as RunnerResult
 
     expect(result.execution_id).toBe('run-sync-test')
-    expect(result.attempted).toBe(5)
-    expect(result.completed).toBe(5)
-    expect(result.results).toHaveLength(5)
+    expect(result.attempted).toBe(4)
+    expect(result.completed).toBe(4)
+    expect(result.results).toHaveLength(4)
 
     expect(mockedSafeQuery).toHaveBeenCalledWith(
-      expect.stringContaining('FROM golden_tasks')
+      expect.stringContaining('FROM golden_tasks'),
+      [ 10 ]
     )
-
-    expect(MockedGoogleGenAI).toHaveBeenCalledTimes(1)
-    expect(MockedGoogleGenAI).toHaveBeenCalledWith({
-      apiKey: 'test-gemini-key'
-    })
 
     expect(MockedOpenAI).toHaveBeenCalledTimes(1)
     expect(MockedOpenAI).toHaveBeenCalledWith({
@@ -134,20 +106,13 @@ describe('🤖 Production Parallel Model Runner Suite', () => {
       baseURL: 'https://openrouter.ai/api/v1'
     })
 
-    expect(mockGenerateContent).toHaveBeenCalledTimes(1)
     expect(mockOpenRouterCreate).toHaveBeenCalledTimes(4)
 
     const outputs = result.results.map(
       (item: ModelOutput) => item.raw_output
     )
 
-    expect(outputs).toHaveLength(5)
-
-    expect(
-      outputs.filter(
-        output => output === 'Mock direct Gemini response'
-      )
-    ).toHaveLength(1)
+    expect(outputs).toHaveLength(4)
 
     expect(
       outputs.filter(
