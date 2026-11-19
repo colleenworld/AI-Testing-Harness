@@ -6,7 +6,7 @@ import { safeQuery } from '../lib/dbPool'
 import { ApiKeysSecret } from '../lib/secret'
 const CONCURRENCY_LIMIT = 5
 const DEFAULT_REQUESTS_PER_MINUTE = 20
-const ModelSlugs = [ 'cohere/north-mini-code:free', 'inclusionai/ling-3.0-flash-fin:free', 'nvidia/nemotron-3.5-content-safety:free', 'openrouter/free' ]
+const ModelSlugs = [ 'mistralai/mistral-nemo', 'inclusionai/ling-3.2-flash:free', 'nvidia/nemotron-3.5-super-vl:free', 'openrouter/free' ]
 export interface RunnerResult {
   execution_id: string
   results: ModelOutput[]

@@ -10,7 +10,7 @@ module.exports = defineConfig({
     },
     // Tells Jest to find your test files inside your new root relative configuration structure
     testMatch: [
-        '<rootDir>/src/test/**/*.test.ts'
+        '<rootDir>/src/test/**/*.test.js'
     ],
     verbose: true,
     forceExit: true,

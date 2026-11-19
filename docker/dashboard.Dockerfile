@@ -12,6 +12,9 @@ RUN pnpm install --frozen-lockfile
 
 FROM dependencies AS build
 
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
 COPY apps/dashboard apps/dashboard
 COPY packages packages
 
