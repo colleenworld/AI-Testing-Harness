@@ -1,0 +1,89 @@
+import { safeQuery } from './lib/dbPool.js';
+import { logger } from './lib/logger.js';
+import service from './service.js';
+export async function handler(request) {
+    logger.info('Received evaluation query request');
+    const corsOrigin = resolveCorsOrigin(request.headers);
+    if (request.method === 'OPTIONS') {
+        return emptyResponse(204, corsOrigin);
+    }
+    try {
+        const category = request.category ?? 'All';
+        let queryText = `
+      SELECT
+        id,
+        execution_id,
+        task_id,
+        category,
+        prompt,
+        raw_output,
+        ground_truth,
+        latency_ms,
+        model_version,
+        prompt_tokens,
+        completion_tokens,
+        total_tokens,
+        calculated_cost_usd,
+        parsed_metrics,
+        created_at
+      FROM evaluation_results
+    `;
+        const params = [];
+        if (category !== 'All') {
+            queryText += ' WHERE category = $1';
+            params.push(category);
+        }
+        queryText += `
+      ORDER BY created_at ASC
+      LIMIT 200
+    `;
+        const dbResult = await safeQuery(queryText, params);
+        return jsonResponse(200, dbResult.rows, corsOrigin);
+    }
+    catch (error) {
+        logger.error('API Handler failed to extract evaluation records', {
+            error: getErrorMessage(error)
+        });
+        return jsonResponse(500, { error: 'Internal Database Retrieval Failure' }, corsOrigin);
+    }
+}
+function resolveCorsOrigin(headers) {
+    const allowedOrigin = service.input().allowedOrigin.expose() ?? 'http://localhost:3000';
+    const allowedOrigins = allowedOrigin
+        .split(',')
+        .map((origin) => origin.trim().replace(/^['"]|['"]$/g, ''))
+        .filter(Boolean);
+    const requestOrigin = headers.origin ?? headers.Origin;
+    if (requestOrigin && allowedOrigins.includes('*'))
+        return '*';
+    if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+        return requestOrigin;
+    }
+    return allowedOrigins[0] ?? 'http://localhost:3000';
+}
+function corsHeaders(origin) {
+    return {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Headers': 'Content-Type,X-Api-Key',
+        'Access-Control-Allow-Methods': 'GET,OPTIONS',
+        Vary: 'Origin'
+    };
+}
+function jsonResponse(statusCode, body, origin) {
+    return {
+        statusCode,
+        headers: corsHeaders(origin),
+        body: JSON.stringify(body)
+    };
+}
+function emptyResponse(statusCode, origin) {
+    return {
+        statusCode,
+        headers: corsHeaders(origin),
+        body: ''
+    };
+}
+function getErrorMessage(error) {
+    return error instanceof Error ? error.message : String(error);
+}

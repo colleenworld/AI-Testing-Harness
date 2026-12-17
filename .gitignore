@@ -16,11 +16,21 @@ samconfig.toml
 /aws/
 /aws/**/*.*
 
-/**/env.json
-env.json
-locals.json
-
-/.turbo
-/.turbo/**/*.*
 .env
 .prisma/
+
+/.agents
+/.ai
+/.alchemy
+/.claude
+/.cursor
+/.devin
+/.prisma-composer
+/.turbo
+/packages/types/node_modules/
+
+/apps/dashboard/.turbo/
+/apps/dashboard/.next/
+/apps/dashboard/node_modules/
+
+/apps/harness/.turbo/

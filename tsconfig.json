@@ -1,0 +1,11 @@
+{
+  "extends": "./packages/tsconfig/base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "emitDeclarationOnly": false,
+    "types": ["node"]
+  },
+  "include": ["prisma.config.ts"]
+}
