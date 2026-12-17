@@ -1,9 +1,8 @@
-import { Handler } from 'aws-lambda'
 import {
   runEvaluations
-} from './runner'
-import { judgeResults } from './judge'
-import { loadApiKeys } from '../lib/secret'
+} from './runner.js'
+import { judgeResults } from './judge.js'
+import { InferenceErrorOutput } from '../lib/types.js'
 
 interface PipelineEvent {
   execution_id?: string
@@ -16,32 +15,41 @@ interface PipelineResult {
   evaluation_count: number
 }
 
-export async function runPipeline(
-  event: PipelineEvent = {}
-): Promise<PipelineResult> {
-  const executionId =
-    event.execution_id ?? `evaluation_${Date.now()}`
+type PipelineDependencies = {
+  runEvaluations: typeof runEvaluations
+  judgeResults: typeof judgeResults
+}
 
-  const apiKeys = await loadApiKeys()
+export function createPipeline(deps: PipelineDependencies) {
+  return async function runPipeline(
+    event: PipelineEvent = {},
+    options: { failOnInferenceError?: boolean } = {}
+  ): Promise<PipelineResult> {
+    const executionId =
+      event.execution_id ?? `evaluation_${Date.now()}`
 
-  const runnerResult = await runEvaluations(
-    apiKeys,
-    executionId
-  )
+    const runnerResult = await deps.runEvaluations(
+      executionId
+    )
 
-  const judgeResult = await judgeResults(
-    apiKeys,
-    executionId,
-    runnerResult.results
-  )
+    const judgeResult = await deps.judgeResults(
+      executionId,
+      runnerResult.results
+    )
 
-  return {
-    execution_id: executionId,
-    status: 'SUCCESS',
-    inference_count: runnerResult.completed,
-    evaluation_count: judgeResult.count
+    const failedInferences = runnerResult.attempted - runnerResult.completed +
+      runnerResult.results.filter(result => result instanceof InferenceErrorOutput).length
+    if (options.failOnInferenceError && failedInferences > 0) {
+      throw new Error(`${failedInferences} model inference(s) failed`)
+    }
+
+    return {
+      execution_id: executionId,
+      status: 'SUCCESS',
+      inference_count: runnerResult.completed,
+      evaluation_count: judgeResult.count
+    }
   }
 }
 
-export const handler: Handler<PipelineEvent, PipelineResult> = async event =>
-  runPipeline(event)
+export const runPipeline = createPipeline({ runEvaluations, judgeResults })

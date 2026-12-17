@@ -1,7 +1,7 @@
-import { hydrateTasks } from './hydrate'
-import { closePool, withAdvisoryLock } from './lib/dbPool'
-import { logger } from './lib/logger'
-import { runPipeline } from './pipeline/pipeline'
+import { hydrateTasks } from './hydrate.js'
+import { closePool, withAdvisoryLock } from './lib/dbPool.js'
+import { logger } from './lib/logger.js'
+import { runPipeline } from './pipeline/pipeline.js'
 
 const PIPELINE_LOCK_ID = 928341
 

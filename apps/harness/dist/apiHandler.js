@@ -1,54 +1,101 @@
 "use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = handler;
-const dbPool_1 = require("./lib/dbPool"); // ◄ Import the schema initializer
+const dbPool_1 = require("./lib/dbPool");
 const logger_1 = require("./lib/logger");
-function handler(event) {
-    return __awaiter(this, void 0, void 0, function* () {
-        var _a;
-        logger_1.logger.info('Received API Gateway query event profile context');
-        try {
-            // FIXED: Run cold-start migration check before attempting any SELECT statements
-            yield (0, dbPool_1.initializeDatabaseSchema)();
-            const category = ((_a = event.queryStringParameters) === null || _a === void 0 ? void 0 : _a.category) || 'All';
-            let queryText = `
-      SELECT id, task_id, category, prompt, raw_output, ground_truth,
-             latency_ms, model_version, prompt_tokens, completion_tokens,
-             total_tokens, calculated_cost_usd, parsed_metrics
+async function handler(event) {
+    logger_1.logger.info('Received API Gateway query event profile context');
+    const corsOrigin = resolveCorsOrigin(event);
+    if (event.httpMethod === 'OPTIONS') {
+        return emptyResponse(204, corsOrigin);
+    }
+    try {
+        const category = event.queryStringParameters?.category ?? 'All';
+        let queryText = `
+      SELECT
+        id,
+        execution_id,
+        task_id,
+        category,
+        prompt,
+        raw_output,
+        ground_truth,
+        latency_ms,
+        model_version,
+        prompt_tokens,
+        completion_tokens,
+        total_tokens,
+        calculated_cost_usd,
+        parsed_metrics,
+        created_at
       FROM evaluation_results
     `;
-            const params = [];
-            if (category !== 'All') {
-                queryText += ' WHERE category = $1';
-                params.push(category);
-            }
-            queryText += ' ORDER BY created_at ASC LIMIT 200';
-            const dbResult = yield (0, dbPool_1.safeQuery)(queryText, params);
-            return {
-                statusCode: 200,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Access-Control-Allow-Origin': 'http://localhost:3000'
-                },
-                body: JSON.stringify(dbResult.rows)
-            };
+        const params = [];
+        if (category !== 'All') {
+            queryText += ' WHERE category = $1';
+            params.push(category);
         }
-        catch (error) {
-            logger_1.logger.error('API Handler failed to extract evaluation records:', { error: error.message });
-            return {
-                statusCode: 500,
-                headers: { 'Access-Control-Allow-Origin': 'http://localhost:3000' },
-                body: JSON.stringify({ error: 'Internal Database Retrieval Failure' })
-            };
-        }
-    });
+        queryText += `
+      ORDER BY created_at ASC
+      LIMIT 200
+    `;
+        const dbResult = await (0, dbPool_1.safeQuery)(queryText, params);
+        return jsonResponse(200, dbResult.rows, corsOrigin);
+    }
+    catch (error) {
+        logger_1.logger.error('API Handler failed to extract evaluation records', {
+            error: getErrorMessage(error)
+        });
+        return jsonResponse(500, {
+            error: 'Internal Database Retrieval Failure'
+        }, corsOrigin);
+    }
+}
+function resolveCorsOrigin(event) {
+    const configuredOrigins = process.env.FRONTEND_ORIGIN ??
+        'http://localhost:3000';
+    const allowedOrigins = configuredOrigins
+        .split(',')
+        .map(origin => origin
+        .trim()
+        .replace(/^['"]|['"]$/g, ''))
+        .filter(Boolean);
+    const requestOrigin = event.headers?.origin ??
+        event.headers?.Origin;
+    if (requestOrigin && allowedOrigins.includes('*'))
+        return '*';
+    if (requestOrigin &&
+        allowedOrigins.includes(requestOrigin)) {
+        return requestOrigin;
+    }
+    return allowedOrigins[0] ??
+        'http://localhost:3000';
+}
+function corsHeaders(origin) {
+    return {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Headers': 'Content-Type,X-Api-Key',
+        'Access-Control-Allow-Methods': 'GET,OPTIONS',
+        Vary: 'Origin'
+    };
+}
+function jsonResponse(statusCode, body, origin) {
+    return {
+        statusCode,
+        headers: corsHeaders(origin),
+        body: JSON.stringify(body)
+    };
+}
+function emptyResponse(statusCode, origin) {
+    return {
+        statusCode,
+        headers: corsHeaders(origin),
+        body: ''
+    };
+}
+function getErrorMessage(error) {
+    return error instanceof Error
+        ? error.message
+        : String(error);
 }

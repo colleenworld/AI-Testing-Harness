@@ -2,7 +2,9 @@
   "extends": "@repo/tsconfig/base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "isolatedModules": true
+    "isolatedModules": true,
+    "emitDeclarationOnly": false,
+    "allowImportingTsExtensions": false
   },
   "include": ["src"],
   "exclude": [

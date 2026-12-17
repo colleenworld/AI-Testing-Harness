@@ -8,7 +8,6 @@ import {
 import OpenAI from 'openai'
 import { judgeResults } from '../pipeline/judge'
 import { safeQuery } from '../lib/dbPool'
-import { ModelOutput } from '../lib/types'
 
 const mockCompletionCreate = jest.fn(async (_request: unknown) => ({
   choices: [
@@ -97,7 +96,6 @@ describe('⚖️ Production LLM-as-a-Judge Handler Suite', () => {
     ]
 
     const result = await judgeResults(
-      fakeKeys,
       'test-execution-123',
       results
     )

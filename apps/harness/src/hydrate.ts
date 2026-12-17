@@ -1,8 +1,8 @@
-import type { Handler } from 'aws-lambda'
 import axios from 'axios'
 import { safeQuery } from './lib/dbPool'
 import { logger } from './lib/logger'
-import { ApiKeysSecret, loadApiKeys } from './lib/secret'
+import service from './service'
+import { getRuntimeConfig } from './runtime-config.js'
 
 interface HydratedTask {
   task_id: string;
@@ -25,7 +25,6 @@ export interface HydrateEvent {
 export async function hydrateTasks(event: HydrateEvent = {}) {
   const executionId =
     event.execution_id ?? `run_${Date.now()}`
-  const apiKeys = await loadApiKeys()
 
   try {
     const result = await safeQuery(
@@ -47,8 +46,7 @@ export async function hydrateTasks(event: HydrateEvent = {}) {
         if (task.search_query_template) {
           try {
             liveContext = await fetchLiveWebContext(
-              task.search_query_template,
-              apiKeys
+              task.search_query_template
             )
           }
           catch (error: unknown) {
@@ -113,18 +111,14 @@ export async function hydrateTasks(event: HydrateEvent = {}) {
   }
 }
 
-export const handler: Handler<HydrateEvent, any> = async event =>
-  hydrateTasks(event)
-
 async function fetchLiveWebContext(
   query: string,
-  apiKeys: ApiKeysSecret
 ): Promise<string> {
-
+  const apiKey = getRuntimeConfig().tavilyApiKey ?? service.input().tavilyApiKey.expose()
   const response = await axios.post(
     'https://api.tavily.com/search',
     {
-      api_key: apiKeys.TAVILY_API_KEY,
+      api_key: apiKey,
       query,
       search_depth: 'basic',
       include_answer: true,

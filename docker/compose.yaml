@@ -20,7 +20,7 @@ services:
   dashboard:
     build:
       context: ..
-      dockerfile: docker/dashboard.Dockerfile
+      dockerfile: docker/llm-dashboard.Dockerfile
     restart: unless-stopped
     environment:
       HOSTNAME: 0.0.0.0
@@ -29,7 +29,7 @@ services:
   api:
     build:
       context: ..
-      dockerfile: docker/harness.Dockerfile
+      dockerfile: docker/llm-harness.Dockerfile
     restart: unless-stopped
     env_file:
       - ../.env
@@ -49,7 +49,7 @@ services:
   worker:
     build:
       context: ..
-      dockerfile: docker/harness.Dockerfile
+      dockerfile: docker/llm-harness.Dockerfile
     profiles: [ "worker" ]
     env_file:
       - ../.env
@@ -58,7 +58,7 @@ services:
   hydrate:
     build:
       context: ..
-      dockerfile: docker/harness.Dockerfile
+      dockerfile: docker/llm-harness.Dockerfile
     profiles: [ "hydrate" ]
     env_file:
       - ../.env
@@ -69,11 +69,12 @@ services:
     profiles: [ "local" ]
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER:-evaladmin}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-local_secure_password_123}
-      POSTGRES_DB: ${DB_NAME:-evaluationdevdb}
+      POSTGRES_USER: evaladmin
+      POSTGRES_PASSWORD: fuN51Ep@ssw0rD
+      POSTGRES_DB: llm-evaluation
     ports:
       - "5432:5432"
+      - "6432:6432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

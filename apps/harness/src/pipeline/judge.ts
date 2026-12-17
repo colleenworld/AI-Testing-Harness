@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import type { ModelOutput } from '../lib/types'
-import { settleWithConcurrency } from '../lib/concurrency'
-import { logger } from '../lib/logger'
-import { safeQuery } from '../lib/dbPool'
-import type { ApiKeysSecret } from '../lib/secret'
+import type { ModelOutput } from '../lib/types.ts'
+import { settleWithConcurrency } from '../lib/concurrency.js'
+import { logger } from '../lib/logger.js'
+import { safeQuery } from '../lib/dbPool.js'
 import OpenAI from 'openai'
 import { zodResponseFormat } from 'openai/helpers/zod'
+import service from '../service.js'
+import { getRuntimeConfig } from '../runtime-config.js'
 
 const JUDGE_CONCURRENCY = 5
 
@@ -24,12 +25,13 @@ const JudgeScoresSchema = z.object({
 type JudgeScores = z.infer<typeof JudgeScoresSchema>
 
 export async function judgeResults(
-  apiKeys: ApiKeysSecret,
   executionId: string,
   results: ModelOutput[]
 ): Promise<JudgeResult> {
+
+  const openRouterApiKey = getRuntimeConfig().openRouterApiKey ?? service.input().openRouterApiKey.expose()
   const ai = new OpenAI({
-    apiKey: apiKeys.OPENROUTER_API_KEY,
+    apiKey: openRouterApiKey,
     baseURL: 'https://openrouter.ai/api/v1'
   })
 
@@ -63,7 +65,7 @@ export async function judgeResults(
     )
 
     const rejectedResults = settledResults.filter(
-      result => result.status === 'rejected'
+        (result: { status: string }) => result.status === 'rejected'
     )
 
     if (rejectedResults.length > 0) {
@@ -109,7 +111,8 @@ async function saveEvaluationBatch(
   executionId: string,
   totalRecords: number
 ): Promise<void> {
-  await safeQuery(
+
+    await safeQuery(
     `INSERT INTO evaluation_batches (
        execution_id,
        service_name,

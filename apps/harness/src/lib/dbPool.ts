@@ -1,45 +1,17 @@
-import { Pool, type PoolConfig } from 'pg'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { logger } from './logger'
-import { schema } from './schema'
-import { loadDatabaseCredentials } from './secret'
+import { Pool } from 'pg'
+import { logger } from './logger.js'
+import { schema } from './schema.js'
+import service from '../service.js'
+import { getRuntimeConfig } from '../runtime-config.js'
 
 let pool: Pool | undefined
 
 export async function getPool(): Promise<Pool> {
-
+  const dbUrl = getRuntimeConfig().dbUrl ?? service.input().dbUrl.expose()
   if (pool) {
     return pool
   }
-
-  const credentials = await loadDatabaseCredentials()
-
-  const ssl = process.env.DB_SSL_MODE === 'disable'
-    ? false
-    : {
-      rejectUnauthorized: true,
-      ca: readFileSync(
-        process.env.DB_CA_CERT_PATH ??
-          join(__dirname, 'rds-global-bundle.pem'),
-        'utf8'
-      )
-    }
-
-  const poolSettings: PoolConfig = {
-    host: process.env.DB_HOST,
-    user: credentials.username,
-    password: credentials.password,
-    database: process.env.DB_NAME,
-    port: Number.parseInt(process.env.DB_PORT ?? '5432', 10),
-    max: Number.parseInt(process.env.DB_POOL_MAX ?? '5', 10),
-    idleTimeoutMillis: 1000,
-    connectionTimeoutMillis: 5000,
-    ssl
-  }
-
-  pool = new Pool(poolSettings)
-
+  pool = new Pool({ connectionString: dbUrl })
   return pool
 }
 

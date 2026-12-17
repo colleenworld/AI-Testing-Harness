@@ -4,8 +4,10 @@
   "private": true,
   "description": "",
   "main": "dist/index.js",
+  "type": "module",
   "scripts": {
-    "build": "tsc && cp src/lib/rds-global-bundle.pem dist/lib/rds-global-bundle.pem",
+    "build": "tsc && pnpm run bundle",
+    "bundle": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && esbuild src/scheduled-server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/scheduled-server.mjs --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "worker": "node dist/worker.js pipeline",
@@ -16,17 +18,17 @@
   },
   "dependencies": {
     "@google/genai": "^2.16.0",
-    "@repo/types": "workspace:*",
-    "axios": "^1.20.0",
+    "@prisma/compute": "0.1.0-beta.0",
+    "arktype": "^2.2.10",
+    "axios": "^1.22.0",
     "openai": "^7.4.0",
     "pg": "^8.23.0",
     "winston": "^3.19.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@jest/globals": "^30.0.0",
-    "@repo/tsconfig": "workspace:^",
-    "@types/aws-lambda": "^8.10.143",
+    "@repo/tsconfig": "file:../../packages/tsconfig",
     "@types/pg": "^8.21.0"
   },
   "allowScripts": {

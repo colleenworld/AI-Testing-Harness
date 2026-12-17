@@ -1,16 +1,5 @@
-"use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-const dbPool_1 = require("../lib/dbPool");
-const logger_1 = require("../lib/logger");
+import { safeQuery } from '../lib/dbPool';
+import { logger } from '../lib/logger';
 // Enforce local/dev fallback profiles for database context safety variables
 process.env.NODE_ENV = 'development';
 const mockSeedTasks = [
@@ -75,51 +64,49 @@ const mockSeedTasks = [
         parsed_metrics: JSON.stringify({ factuality: 5, citation: 4 })
     }
 ];
-function runDatabaseSeeder() {
-    return __awaiter(this, void 0, void 0, function* () {
-        logger_1.logger.info('Initializing development database seed pipeline execution...');
-        try {
-            // 1. Establish the batch record link baseline context first
-            logger_1.logger.info('Inserting evaluation batch parent tracking metadata entries...');
-            yield (0, dbPool_1.safeQuery)(`
+async function runDatabaseSeeder() {
+    logger.info('Initializing development database seed pipeline execution...');
+    try {
+        // 1. Establish the batch record link baseline context first
+        logger.info('Inserting evaluation batch parent tracking metadata entries...');
+        await safeQuery(`
             INSERT INTO evaluation_batches (execution_id, service_name, environment, total_records)
             VALUES 
                 ('exec_batch_2026_08_16_01', 'evaluation-harness', 'dev', 2),
                 ('exec_batch_2026_08_16_02', 'evaluation-harness', 'dev', 2)
             ON CONFLICT (execution_id) DO NOTHING
         `);
-            // 2. Loop through and load the granular item rows securely
-            logger_1.logger.info(`Injecting ${mockSeedTasks.length} highly targeted diagnostic logs into evaluation_results...`);
-            for (const task of mockSeedTasks) {
-                yield (0, dbPool_1.safeQuery)(`
+        // 2. Loop through and load the granular item rows securely
+        logger.info(`Injecting ${mockSeedTasks.length} highly targeted diagnostic logs into evaluation_results...`);
+        for (const task of mockSeedTasks) {
+            await safeQuery(`
                 INSERT INTO evaluation_results (
                     execution_id, task_id, category, prompt, raw_output, ground_truth, 
                     latency_ms, model_version, prompt_tokens, completion_tokens, total_tokens, calculated_cost_usd, parsed_metrics
                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             `, [
-                    task.execution_id,
-                    task.task_id,
-                    task.category,
-                    task.prompt,
-                    task.raw_output,
-                    task.ground_truth,
-                    task.latency_ms,
-                    task.model_version,
-                    task.prompt_tokens,
-                    task.completion_tokens,
-                    task.total_tokens,
-                    task.calculated_cost_usd,
-                    task.parsed_metrics
-                ]);
-            }
-            logger_1.logger.info('🚀 Database data seeding sequence executed successfully.');
-            process.exit(0);
+                task.execution_id,
+                task.task_id,
+                task.category,
+                task.prompt,
+                task.raw_output,
+                task.ground_truth,
+                task.latency_ms,
+                task.model_version,
+                task.prompt_tokens,
+                task.completion_tokens,
+                task.total_tokens,
+                task.calculated_cost_usd,
+                task.parsed_metrics
+            ]);
         }
-        catch (error) {
-            logger_1.logger.error('Critical operational crash during database data seeding process:', { error: error.message });
-            process.exit(1);
-        }
-    });
+        logger.info('🚀 Database data seeding sequence executed successfully.');
+        process.exit(0);
+    }
+    catch (error) {
+        logger.error('Critical operational crash during database data seeding process:', { error: error.message });
+        process.exit(1);
+    }
 }
 // Fire execution pipeline
 runDatabaseSeeder();

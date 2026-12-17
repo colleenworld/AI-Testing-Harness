@@ -1,3 +1,10 @@
+export interface HandlerConfig {
+  allowedOrigin: string,
+  tavilyApiKey: string,
+  openRouterApiKey: string,
+  dbUrl: string,
+}
+
 export interface EvalTask {
   task_id: string;
   category: string;
@@ -24,3 +31,5 @@ export class ModelOutput {
     this.latency_ms = latency
   }
 }
+
+export class InferenceErrorOutput extends ModelOutput {}

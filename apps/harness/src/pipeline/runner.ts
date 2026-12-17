@@ -1,20 +1,25 @@
 import OpenAI from 'openai'
-import { ModelOutput, EvalTask } from '../lib/types'
-import { settleWithConcurrency } from '../lib/concurrency'
-import { logger } from '../lib/logger'
-import { safeQuery } from '../lib/dbPool'
-import { ApiKeysSecret } from '../lib/secret'
+import { InferenceErrorOutput, ModelOutput, EvalTask } from '../lib/types.js'
+import { settleWithConcurrency } from '../lib/concurrency.js'
+import { logger } from '../lib/logger.js'
+import { safeQuery } from '../lib/dbPool.js'
 const CONCURRENCY_LIMIT = 5
 const DEFAULT_REQUESTS_PER_MINUTE = 20
-const ModelSlugs = [ 'mistralai/mistral-nemo', 'inclusionai/ling-3.2-flash:free', 'nvidia/nemotron-3.5-super-vl:free', 'openrouter/free' ]
+const TASKS_PER_RUN = 10
+const ModelSlugs = [
+    'scaledown/toolcall-fast:free',
+    'z-ai/glm-5.3:free',
+    'recursive/flint-v1.1:free',
+    'nvidia/nemotron-3.5-super-vl:free'
+]
 export interface RunnerResult {
   execution_id: string
   results: ModelOutput[]
   attempted: number
   completed: number
 }
-
-const TASKS_PER_RUN = 10
+import service from '../service.js'
+import { getRuntimeConfig } from '../runtime-config.js'
 
 export async function loadHydratedTasks(): Promise<EvalTask[]> {
   const result = await safeQuery(
@@ -44,10 +49,9 @@ export async function loadHydratedTasks(): Promise<EvalTask[]> {
 }
 
 export async function runEvaluations(
-  apiKeys: ApiKeysSecret,
   executionId: string
 ): Promise<RunnerResult> {
-
+  const openRouterApiKey = getRuntimeConfig().openRouterApiKey ?? service.input().openRouterApiKey.expose()
   const hydratedTasks = await loadHydratedTasks()
 
   if (hydratedTasks.length === 0) {
@@ -57,7 +61,7 @@ export async function runEvaluations(
   }
 
   const openrouter = new OpenAI({
-    apiKey: apiKeys.OPENROUTER_API_KEY,
+    apiKey: openRouterApiKey,
     baseURL: 'https://openrouter.ai/api/v1'
   })
 
@@ -128,13 +132,15 @@ export async function runEvaluations(
   }
 
   const durationMs = Date.now() - startTime
+  const failedInferences = inferenceQueue.length - evaluationResults.length +
+    evaluationResults.filter(result => result instanceof InferenceErrorOutput).length
 
   logger.info('Model evaluation batch completed', {
     execution_id: executionId,
     duration_seconds: durationMs / 1000,
     attempted: inferenceQueue.length,
-    completed: evaluationResults.length,
-    failed: inferenceQueue.length - evaluationResults.length
+    completed: inferenceQueue.length - failedInferences,
+    failed: failedInferences
   })
 
   return {
@@ -149,7 +155,7 @@ function delay(milliseconds: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, milliseconds))
 }
 
-async function runOpenRouterModel(
+export async function runOpenRouterModel(
   openrouter: OpenAI,
   task: EvalTask,
   modelSlug: string
@@ -189,7 +195,7 @@ async function runOpenRouterModel(
       error: getErrorMessage(error)
     })
 
-    return new ModelOutput(
+    return new InferenceErrorOutput(
       reportedModel,
       task,
       `OpenRouter Error: ${getErrorMessage(error)}`,

@@ -5,12 +5,16 @@
     "build": "turbo run build",
     "start:dev": "turbo run dev"
   },
+  "type": "module",
   "packageManager": "pnpm@9.0.0",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@prisma/composer": "^0.43.0",
+    "@prisma/composer-prisma-cloud": "^0.43.0",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@stylistic/eslint-plugin-ts": "^4.4.1",
-    "@eslint/js": "^10.0.1",
     "@types/jest": "^30.0.0",
+    "@types/node": "^20.14.0",
     "@typescript-eslint/eslint-plugin": "^8.67.0",
     "@typescript-eslint/parser": "^8.67.0",
     "esbuild": "0.28.2",
@@ -21,12 +25,14 @@
     "jsdoc": "^4.0.5",
     "jsdoc-babel": "^0.5.0",
     "prettier": "^3.9.6",
-    "turbo": "^2.10.12",
-    "typescript-eslint": "^8.69.0",
     "ts-jest": "^29.4.12",
     "ts-node": "^10.9.2",
     "tsx": "^4.19.0",
+    "turbo": "^2.10.12",
     "typescript": "^5.9.3",
-    "@types/node": "^20.14.0"
+    "typescript-eslint": "^8.69.0"
+  },
+  "dependencies": {
+    "prisma": "8.0.0-rc.43"
   }
 }
